@@ -4,6 +4,7 @@ import "errors"
 
 var (
 	ErrAccountNotFound   = errors.New("account not found")
+	ErrInvalidAccountID  = errors.New("account id must not be empty")
 	ErrInvalidAmount     = errors.New("amount must be greater than zero")
 	ErrInsufficientFunds = errors.New("insufficient funds")
 )
@@ -15,6 +16,13 @@ type Account struct {
 
 func NewAccount(id string) Account {
 	return Account{ID: id}
+}
+
+func ValidateAccountID(id string) error {
+	if id == "" {
+		return ErrInvalidAccountID
+	}
+	return nil
 }
 
 func ValidateAmount(amount int) error {

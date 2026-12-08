@@ -34,6 +34,9 @@ func (s *AccountService) GetBalance(accountID string) (int, error) {
 }
 
 func (s *AccountService) Deposit(destinationID string, amount int) (domain.Account, error) {
+	if err := domain.ValidateAccountID(destinationID); err != nil {
+		return domain.Account{}, err
+	}
 	if err := domain.ValidateAmount(amount); err != nil {
 		return domain.Account{}, err
 	}
@@ -48,6 +51,9 @@ func (s *AccountService) Deposit(destinationID string, amount int) (domain.Accou
 }
 
 func (s *AccountService) Withdraw(originID string, amount int) (domain.Account, error) {
+	if err := domain.ValidateAccountID(originID); err != nil {
+		return domain.Account{}, err
+	}
 	if err := domain.ValidateAmount(amount); err != nil {
 		return domain.Account{}, err
 	}
@@ -67,6 +73,12 @@ func (s *AccountService) Withdraw(originID string, amount int) (domain.Account, 
 }
 
 func (s *AccountService) Transfer(originID, destinationID string, amount int) (origin, destination domain.Account, err error) {
+	if err := domain.ValidateAccountID(originID); err != nil {
+		return domain.Account{}, domain.Account{}, err
+	}
+	if err := domain.ValidateAccountID(destinationID); err != nil {
+		return domain.Account{}, domain.Account{}, err
+	}
 	if err := domain.ValidateAmount(amount); err != nil {
 		return domain.Account{}, domain.Account{}, err
 	}

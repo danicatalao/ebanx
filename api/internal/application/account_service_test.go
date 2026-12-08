@@ -200,6 +200,42 @@ func TestTransferWithInvalidAmount(t *testing.T) {
 	assertNotFound(t, s, "300")
 }
 
+func TestDepositWithEmptyAccountID(t *testing.T) {
+	s := newService()
+
+	_, err := s.Deposit("", 10)
+
+	if !errors.Is(err, domain.ErrInvalidAccountID) {
+		t.Fatalf("err = %v, want ErrInvalidAccountID", err)
+	}
+	assertNotFound(t, s, "")
+}
+
+func TestWithdrawWithEmptyAccountID(t *testing.T) {
+	s := newService()
+
+	_, err := s.Withdraw("", 10)
+
+	if !errors.Is(err, domain.ErrInvalidAccountID) {
+		t.Fatalf("err = %v, want ErrInvalidAccountID", err)
+	}
+}
+
+func TestTransferWithEmptyAccountID(t *testing.T) {
+	s := newService()
+	mustDeposit(t, s, "100", 10)
+
+	if _, _, err := s.Transfer("", "100", 5); !errors.Is(err, domain.ErrInvalidAccountID) {
+		t.Fatalf("empty origin: err = %v, want ErrInvalidAccountID", err)
+	}
+	if _, _, err := s.Transfer("100", "", 5); !errors.Is(err, domain.ErrInvalidAccountID) {
+		t.Fatalf("empty destination: err = %v, want ErrInvalidAccountID", err)
+	}
+
+	assertBalance(t, s, "100", 10)
+	assertNotFound(t, s, "")
+}
+
 func TestWithdrawWithInsufficientFunds(t *testing.T) {
 	s := newService()
 	mustDeposit(t, s, "100", 10)

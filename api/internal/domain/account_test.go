@@ -7,6 +7,15 @@ import (
 	"ebanx/api/internal/domain"
 )
 
+func TestValidateAccountID(t *testing.T) {
+	if err := domain.ValidateAccountID("100"); err != nil {
+		t.Errorf("ValidateAccountID(\"100\") = %v, want nil", err)
+	}
+	if err := domain.ValidateAccountID(""); !errors.Is(err, domain.ErrInvalidAccountID) {
+		t.Errorf("ValidateAccountID(\"\") = %v, want %v", err, domain.ErrInvalidAccountID)
+	}
+}
+
 func TestValidateAmount(t *testing.T) {
 	tests := []struct {
 		amount int
