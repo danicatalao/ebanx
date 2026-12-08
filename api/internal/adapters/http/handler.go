@@ -1,0 +1,98 @@
+package http
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+
+	"ebanx/api/internal/application"
+	"ebanx/api/internal/domain"
+)
+
+type Handler struct {
+	service *application.AccountService
+}
+
+func NewHandler(service *application.AccountService) *Handler {
+	return &Handler{service: service}
+}
+
+func (h *Handler) Routes() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /reset", h.reset)
+	mux.HandleFunc("GET /balance", h.balance)
+	mux.HandleFunc("POST /event", h.event)
+	return mux
+}
+
+func (h *Handler) reset(w http.ResponseWriter, _ *http.Request) {
+	h.service.Reset()
+	writeText(w, http.StatusOK, "OK")
+}
+
+func (h *Handler) balance(w http.ResponseWriter, r *http.Request) {
+	balance, err := h.service.GetBalance(r.URL.Query().Get("account_id"))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeText(w, http.StatusOK, balance)
+}
+
+func (h *Handler) event(w http.ResponseWriter, r *http.Request) {
+	var req eventRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeText(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	switch req.Type {
+	case "deposit":
+		destination, err := h.service.Deposit(req.Destination, req.Amount)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, eventResponse{Destination: toResponse(destination)})
+
+	case "withdraw":
+		origin, err := h.service.Withdraw(req.Origin, req.Amount)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, eventResponse{Origin: toResponse(origin)})
+
+	case "transfer":
+		origin, destination, err := h.service.Transfer(req.Origin, req.Destination, req.Amount)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, eventResponse{Origin: toResponse(origin), Destination: toResponse(destination)})
+
+	default:
+		writeText(w, http.StatusBadRequest, "invalid event type")
+	}
+}
+
+func writeError(w http.ResponseWriter, err error) {
+	if errors.Is(err, domain.ErrAccountNotFound) {
+		writeText(w, http.StatusNotFound, 0)
+		return
+	}
+	writeText(w, http.StatusInternalServerError, "internal error")
+}
+
+func writeText(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(status)
+	fmt.Fprint(w, body)
+}
+
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(body)
+}
