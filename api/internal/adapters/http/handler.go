@@ -83,6 +83,8 @@ func writeError(w http.ResponseWriter, err error) {
 		writeText(w, http.StatusNotFound, 0)
 	case errors.Is(err, domain.ErrInvalidAmount):
 		writeText(w, http.StatusBadRequest, "invalid amount")
+	case errors.Is(err, domain.ErrInsufficientFunds):
+		writeText(w, http.StatusUnprocessableEntity, "insufficient funds")
 	default:
 		writeText(w, http.StatusInternalServerError, "internal error")
 	}
