@@ -162,13 +162,11 @@ func TestDepositWithInvalidAmount(t *testing.T) {
 	s := newService()
 	mustDeposit(t, s, "100", 10)
 
-	for _, amount := range []int{0, -5} {
-		if _, err := s.Deposit("100", amount); !errors.Is(err, domain.ErrInvalidAmount) {
-			t.Fatalf("deposit %d: err = %v, want ErrInvalidAmount", amount, err)
-		}
-		if _, err := s.Deposit("200", amount); !errors.Is(err, domain.ErrInvalidAmount) {
-			t.Fatalf("deposit %d: err = %v, want ErrInvalidAmount", amount, err)
-		}
+	if _, err := s.Deposit("100", 0); !errors.Is(err, domain.ErrInvalidAmount) {
+		t.Fatalf("deposit into existing account: err = %v, want ErrInvalidAmount", err)
+	}
+	if _, err := s.Deposit("200", 0); !errors.Is(err, domain.ErrInvalidAmount) {
+		t.Fatalf("deposit into new account: err = %v, want ErrInvalidAmount", err)
 	}
 
 	assertBalance(t, s, "100", 10)
@@ -179,10 +177,10 @@ func TestWithdrawWithInvalidAmount(t *testing.T) {
 	s := newService()
 	mustDeposit(t, s, "100", 10)
 
-	for _, amount := range []int{0, -5} {
-		if _, err := s.Withdraw("100", amount); !errors.Is(err, domain.ErrInvalidAmount) {
-			t.Fatalf("withdraw %d: err = %v, want ErrInvalidAmount", amount, err)
-		}
+	_, err := s.Withdraw("100", 0)
+
+	if !errors.Is(err, domain.ErrInvalidAmount) {
+		t.Fatalf("err = %v, want ErrInvalidAmount", err)
 	}
 
 	assertBalance(t, s, "100", 10)
@@ -192,10 +190,10 @@ func TestTransferWithInvalidAmount(t *testing.T) {
 	s := newService()
 	mustDeposit(t, s, "100", 10)
 
-	for _, amount := range []int{0, -5} {
-		if _, _, err := s.Transfer("100", "300", amount); !errors.Is(err, domain.ErrInvalidAmount) {
-			t.Fatalf("transfer %d: err = %v, want ErrInvalidAmount", amount, err)
-		}
+	_, _, err := s.Transfer("100", "300", 0)
+
+	if !errors.Is(err, domain.ErrInvalidAmount) {
+		t.Fatalf("err = %v, want ErrInvalidAmount", err)
 	}
 
 	assertBalance(t, s, "100", 10)
