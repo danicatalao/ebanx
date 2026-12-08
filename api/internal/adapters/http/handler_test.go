@@ -90,6 +90,7 @@ func TestErrorResponses(t *testing.T) {
 		{"deposit without destination", `{"type":"deposit", "amount":10}`, http.StatusBadRequest},
 		{"withdraw without origin", `{"type":"withdraw", "amount":5}`, http.StatusBadRequest},
 		{"transfer without destination", `{"type":"transfer", "origin":"100", "amount":5}`, http.StatusBadRequest},
+		{"transfer to same account", `{"type":"transfer", "origin":"100", "amount":5, "destination":"100"}`, http.StatusBadRequest},
 		{"non-existing account", `{"type":"withdraw", "origin":"200", "amount":5}`, http.StatusNotFound},
 		{"withdraw with insufficient funds", `{"type":"withdraw", "origin":"100", "amount":11}`, http.StatusUnprocessableEntity},
 		{"transfer with insufficient funds", `{"type":"transfer", "origin":"100", "amount":11, "destination":"300"}`, http.StatusUnprocessableEntity},

@@ -7,6 +7,7 @@ var (
 	ErrInvalidAccountID  = errors.New("account id must not be empty")
 	ErrInvalidAmount     = errors.New("amount must be greater than zero")
 	ErrInsufficientFunds = errors.New("insufficient funds")
+	ErrSameAccount       = errors.New("origin and destination must be different")
 )
 
 type Account struct {

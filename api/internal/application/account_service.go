@@ -79,6 +79,9 @@ func (s *AccountService) Transfer(originID, destinationID string, amount int) (o
 	if err := domain.ValidateAccountID(destinationID); err != nil {
 		return domain.Account{}, domain.Account{}, err
 	}
+	if originID == destinationID {
+		return domain.Account{}, domain.Account{}, domain.ErrSameAccount
+	}
 	if err := domain.ValidateAmount(amount); err != nil {
 		return domain.Account{}, domain.Account{}, err
 	}

@@ -147,14 +147,15 @@ func TestTransferFromNonExistingAccount(t *testing.T) {
 	assertNotFound(t, s, "300")
 }
 
-func TestTransferToSameAccountKeepsBalance(t *testing.T) {
+func TestTransferToSameAccount(t *testing.T) {
 	s := newService()
 	mustDeposit(t, s, "100", 15)
 
-	if _, _, err := s.Transfer("100", "100", 10); err != nil {
-		t.Fatal(err)
-	}
+	_, _, err := s.Transfer("100", "100", 10)
 
+	if !errors.Is(err, domain.ErrSameAccount) {
+		t.Fatalf("err = %v, want ErrSameAccount", err)
+	}
 	assertBalance(t, s, "100", 15)
 }
 
