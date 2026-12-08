@@ -78,11 +78,14 @@ func (h *Handler) event(w http.ResponseWriter, r *http.Request) {
 }
 
 func writeError(w http.ResponseWriter, err error) {
-	if errors.Is(err, domain.ErrAccountNotFound) {
+	switch {
+	case errors.Is(err, domain.ErrAccountNotFound):
 		writeText(w, http.StatusNotFound, 0)
-		return
+	case errors.Is(err, domain.ErrInvalidAmount):
+		writeText(w, http.StatusBadRequest, "invalid amount")
+	default:
+		writeText(w, http.StatusInternalServerError, "internal error")
 	}
-	writeText(w, http.StatusInternalServerError, "internal error")
 }
 
 func writeText(w http.ResponseWriter, status int, body any) {
