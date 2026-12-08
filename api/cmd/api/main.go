@@ -11,8 +11,8 @@ import (
 )
 
 func main() {
-	store := memory.NewAccountStore()
-	service := application.NewAccountService(store)
+	repo := memory.NewAccountRepository()
+	service := application.NewAccountService(repo)
 	handler := httpadapter.NewHandler(service)
 
 	port := os.Getenv("PORT")

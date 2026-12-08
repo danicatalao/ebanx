@@ -1,78 +1,80 @@
 package application
 
-import "ebanx/api/internal/domain"
+import (
+	"sync"
+
+	"ebanx/api/internal/domain"
+)
 
 type AccountService struct {
-	store AccountStore
+	mu   sync.Mutex
+	repo AccountRepository
 }
 
-func NewAccountService(store AccountStore) *AccountService {
-	return &AccountService{store: store}
+func NewAccountService(repo AccountRepository) *AccountService {
+	return &AccountService{repo: repo}
 }
 
 func (s *AccountService) Reset() {
-	s.store.Reset()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.repo.Reset()
 }
 
 func (s *AccountService) GetBalance(accountID string) (int, error) {
-	var balance int
-	err := s.store.Atomic(func(repo AccountRepository) error {
-		account, found := repo.Find(accountID)
-		if !found {
-			return domain.ErrAccountNotFound
-		}
-		balance = account.Balance
-		return nil
-	})
-	return balance, err
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	account, found := s.repo.Find(accountID)
+	if !found {
+		return 0, domain.ErrAccountNotFound
+	}
+	return account.Balance, nil
 }
 
 func (s *AccountService) Deposit(destinationID string, amount int) (domain.Account, error) {
-	var destination domain.Account
-	err := s.store.Atomic(func(repo AccountRepository) error {
-		destination = findOrCreate(repo, destinationID)
-		destination.Deposit(amount)
-		repo.Save(destination)
-		return nil
-	})
-	return destination, err
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	destination := s.findOrCreate(destinationID)
+	destination.Deposit(amount)
+	s.repo.Save(destination)
+	return destination, nil
 }
 
 func (s *AccountService) Withdraw(originID string, amount int) (domain.Account, error) {
-	var origin domain.Account
-	err := s.store.Atomic(func(repo AccountRepository) error {
-		var found bool
-		origin, found = repo.Find(originID)
-		if !found {
-			return domain.ErrAccountNotFound
-		}
-		origin.Withdraw(amount)
-		repo.Save(origin)
-		return nil
-	})
-	return origin, err
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	origin, found := s.repo.Find(originID)
+	if !found {
+		return domain.Account{}, domain.ErrAccountNotFound
+	}
+	origin.Withdraw(amount)
+	s.repo.Save(origin)
+	return origin, nil
 }
 
 func (s *AccountService) Transfer(originID, destinationID string, amount int) (origin, destination domain.Account, err error) {
-	err = s.store.Atomic(func(repo AccountRepository) error {
-		var found bool
-		origin, found = repo.Find(originID)
-		if !found {
-			return domain.ErrAccountNotFound
-		}
-		origin.Withdraw(amount)
-		repo.Save(origin)
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
-		destination = findOrCreate(repo, destinationID)
-		destination.Deposit(amount)
-		repo.Save(destination)
-		return nil
-	})
-	return origin, destination, err
+	origin, found := s.repo.Find(originID)
+	if !found {
+		return domain.Account{}, domain.Account{}, domain.ErrAccountNotFound
+	}
+	origin.Withdraw(amount)
+	s.repo.Save(origin)
+
+	destination = s.findOrCreate(destinationID)
+	destination.Deposit(amount)
+	s.repo.Save(destination)
+	return origin, destination, nil
 }
 
-func findOrCreate(repo AccountRepository, id string) domain.Account {
-	if account, found := repo.Find(id); found {
+func (s *AccountService) findOrCreate(id string) domain.Account {
+	if account, found := s.repo.Find(id); found {
 		return account
 	}
 	return domain.NewAccount(id)

@@ -15,7 +15,7 @@ import (
 )
 
 func TestSpecScenario(t *testing.T) {
-	handler := httpadapter.NewHandler(application.NewAccountService(memory.NewAccountStore()))
+	handler := httpadapter.NewHandler(application.NewAccountService(memory.NewAccountRepository()))
 	server := httptest.NewServer(handler.Routes())
 	defer server.Close()
 
