@@ -34,6 +34,10 @@ func (s *AccountService) GetBalance(accountID string) (int, error) {
 }
 
 func (s *AccountService) Deposit(destinationID string, amount int) (domain.Account, error) {
+	if err := domain.ValidateAmount(amount); err != nil {
+		return domain.Account{}, err
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -44,6 +48,10 @@ func (s *AccountService) Deposit(destinationID string, amount int) (domain.Accou
 }
 
 func (s *AccountService) Withdraw(originID string, amount int) (domain.Account, error) {
+	if err := domain.ValidateAmount(amount); err != nil {
+		return domain.Account{}, err
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -57,6 +65,10 @@ func (s *AccountService) Withdraw(originID string, amount int) (domain.Account, 
 }
 
 func (s *AccountService) Transfer(originID, destinationID string, amount int) (origin, destination domain.Account, err error) {
+	if err := domain.ValidateAmount(amount); err != nil {
+		return domain.Account{}, domain.Account{}, err
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 

@@ -158,6 +158,50 @@ func TestTransferToSameAccountKeepsBalance(t *testing.T) {
 	assertBalance(t, s, "100", 15)
 }
 
+func TestDepositWithInvalidAmount(t *testing.T) {
+	s := newService()
+	mustDeposit(t, s, "100", 10)
+
+	for _, amount := range []int{0, -5} {
+		if _, err := s.Deposit("100", amount); !errors.Is(err, domain.ErrInvalidAmount) {
+			t.Fatalf("deposit %d: err = %v, want ErrInvalidAmount", amount, err)
+		}
+		if _, err := s.Deposit("200", amount); !errors.Is(err, domain.ErrInvalidAmount) {
+			t.Fatalf("deposit %d: err = %v, want ErrInvalidAmount", amount, err)
+		}
+	}
+
+	assertBalance(t, s, "100", 10)
+	assertNotFound(t, s, "200")
+}
+
+func TestWithdrawWithInvalidAmount(t *testing.T) {
+	s := newService()
+	mustDeposit(t, s, "100", 10)
+
+	for _, amount := range []int{0, -5} {
+		if _, err := s.Withdraw("100", amount); !errors.Is(err, domain.ErrInvalidAmount) {
+			t.Fatalf("withdraw %d: err = %v, want ErrInvalidAmount", amount, err)
+		}
+	}
+
+	assertBalance(t, s, "100", 10)
+}
+
+func TestTransferWithInvalidAmount(t *testing.T) {
+	s := newService()
+	mustDeposit(t, s, "100", 10)
+
+	for _, amount := range []int{0, -5} {
+		if _, _, err := s.Transfer("100", "300", amount); !errors.Is(err, domain.ErrInvalidAmount) {
+			t.Fatalf("transfer %d: err = %v, want ErrInvalidAmount", amount, err)
+		}
+	}
+
+	assertBalance(t, s, "100", 10)
+	assertNotFound(t, s, "300")
+}
+
 func TestResetRemovesAllAccounts(t *testing.T) {
 	s := newService()
 	mustDeposit(t, s, "100", 10)
