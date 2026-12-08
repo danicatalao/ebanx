@@ -14,10 +14,28 @@ import (
 	"ebanx/api/internal/application"
 )
 
-func TestSpecScenario(t *testing.T) {
+func newServer(t *testing.T) *httptest.Server {
+	t.Helper()
 	handler := httpadapter.NewHandler(application.NewAccountService(memory.NewAccountRepository()))
 	server := httptest.NewServer(handler.Routes())
-	defer server.Close()
+	t.Cleanup(server.Close)
+	return server
+}
+
+func send(t *testing.T, server *httptest.Server, method, path, body string) (int, string) {
+	t.Helper()
+	req, _ := http.NewRequest(method, server.URL+path, strings.NewReader(body))
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("%s %s: %v", method, path, err)
+	}
+	defer resp.Body.Close()
+	respBody, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(respBody)
+}
+
+func TestSpecScenario(t *testing.T) {
+	server := newServer(t)
 
 	steps := []struct {
 		name       string
@@ -46,22 +64,45 @@ func TestSpecScenario(t *testing.T) {
 	}
 
 	for _, step := range steps {
-		req, _ := http.NewRequest(step.method, server.URL+step.path, strings.NewReader(step.body))
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatalf("%s: %v", step.name, err)
-		}
-		body, _ := io.ReadAll(resp.Body)
-		resp.Body.Close()
+		status, body := send(t, server, step.method, step.path, step.body)
 
-		if resp.StatusCode != step.wantStatus {
-			t.Errorf("%s: status = %d, want %d", step.name, resp.StatusCode, step.wantStatus)
+		if status != step.wantStatus {
+			t.Errorf("%s: status = %d, want %d", step.name, status, step.wantStatus)
 		}
 		if step.jsonBody {
-			assertJSONEqual(t, step.name, string(body), step.wantBody)
-		} else if string(body) != step.wantBody {
+			assertJSONEqual(t, step.name, body, step.wantBody)
+		} else if body != step.wantBody {
 			t.Errorf("%s: body = %q, want %q", step.name, body, step.wantBody)
 		}
+	}
+}
+
+func TestErrorResponses(t *testing.T) {
+	tests := []struct {
+		name       string
+		body       string
+		wantStatus int
+	}{
+		{"malformed JSON", `{"type":`, http.StatusBadRequest},
+		{"amount with wrong type", `{"type":"deposit", "destination":"100", "amount":"10"}`, http.StatusBadRequest},
+		{"unknown event type", `{"type":"refund", "destination":"100", "amount":10}`, http.StatusBadRequest},
+		{"invalid amount", `{"type":"deposit", "destination":"100", "amount":0}`, http.StatusBadRequest},
+		{"non-existing account", `{"type":"withdraw", "origin":"200", "amount":5}`, http.StatusNotFound},
+		{"withdraw with insufficient funds", `{"type":"withdraw", "origin":"100", "amount":11}`, http.StatusUnprocessableEntity},
+		{"transfer with insufficient funds", `{"type":"transfer", "origin":"100", "amount":11, "destination":"300"}`, http.StatusUnprocessableEntity},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newServer(t)
+			send(t, server, "POST", "/event", `{"type":"deposit", "destination":"100", "amount":10}`)
+
+			status, body := send(t, server, "POST", "/event", tt.body)
+
+			if status != tt.wantStatus || body != "0" {
+				t.Fatalf("got %d %q, want %d \"0\"", status, body, tt.wantStatus)
+			}
+		})
 	}
 }
 

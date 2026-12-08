@@ -10,6 +10,8 @@ import (
 	"ebanx/api/internal/domain"
 )
 
+var errInvalidRequest = errors.New("invalid request")
+
 type Handler struct {
 	service *application.AccountService
 }
@@ -43,7 +45,7 @@ func (h *Handler) balance(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) event(w http.ResponseWriter, r *http.Request) {
 	var req eventRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeText(w, http.StatusBadRequest, "invalid request body")
+		writeError(w, errInvalidRequest)
 		return
 	}
 
@@ -73,20 +75,24 @@ func (h *Handler) event(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusCreated, eventResponse{Origin: toResponse(origin), Destination: toResponse(destination)})
 
 	default:
-		writeText(w, http.StatusBadRequest, "invalid event type")
+		writeError(w, errInvalidRequest)
 	}
 }
 
 func writeError(w http.ResponseWriter, err error) {
+	writeText(w, statusFor(err), 0)
+}
+
+func statusFor(err error) int {
 	switch {
 	case errors.Is(err, domain.ErrAccountNotFound):
-		writeText(w, http.StatusNotFound, 0)
-	case errors.Is(err, domain.ErrInvalidAmount):
-		writeText(w, http.StatusBadRequest, "invalid amount")
+		return http.StatusNotFound
+	case errors.Is(err, domain.ErrInvalidAmount), errors.Is(err, errInvalidRequest):
+		return http.StatusBadRequest
 	case errors.Is(err, domain.ErrInsufficientFunds):
-		writeText(w, http.StatusUnprocessableEntity, "insufficient funds")
+		return http.StatusUnprocessableEntity
 	default:
-		writeText(w, http.StatusInternalServerError, "internal error")
+		return http.StatusInternalServerError
 	}
 }
 
