@@ -3,8 +3,9 @@ package domain
 import "errors"
 
 var (
-	ErrAccountNotFound = errors.New("account not found")
-	ErrInvalidAmount   = errors.New("amount must be greater than zero")
+	ErrAccountNotFound   = errors.New("account not found")
+	ErrInvalidAmount     = errors.New("amount must be greater than zero")
+	ErrInsufficientFunds = errors.New("insufficient funds")
 )
 
 type Account struct {
@@ -27,6 +28,10 @@ func (a *Account) Deposit(amount int) {
 	a.Balance += amount
 }
 
-func (a *Account) Withdraw(amount int) {
+func (a *Account) Withdraw(amount int) error {
+	if amount > a.Balance {
+		return ErrInsufficientFunds
+	}
 	a.Balance -= amount
+	return nil
 }

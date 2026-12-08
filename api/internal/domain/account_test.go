@@ -24,3 +24,30 @@ func TestValidateAmount(t *testing.T) {
 		}
 	}
 }
+
+func TestWithdraw(t *testing.T) {
+	tests := []struct {
+		name        string
+		amount      int
+		wantErr     error
+		wantBalance int
+	}{
+		{name: "entire balance", amount: 15, wantErr: nil, wantBalance: 0},
+		{name: "more than balance", amount: 16, wantErr: domain.ErrInsufficientFunds, wantBalance: 15},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			account := domain.Account{ID: "100", Balance: 15}
+
+			err := account.Withdraw(tt.amount)
+
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("err = %v, want %v", err, tt.wantErr)
+			}
+			if account.Balance != tt.wantBalance {
+				t.Fatalf("balance = %d, want %d", account.Balance, tt.wantBalance)
+			}
+		})
+	}
+}

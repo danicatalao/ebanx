@@ -59,7 +59,9 @@ func (s *AccountService) Withdraw(originID string, amount int) (domain.Account, 
 	if !found {
 		return domain.Account{}, domain.ErrAccountNotFound
 	}
-	origin.Withdraw(amount)
+	if err := origin.Withdraw(amount); err != nil {
+		return domain.Account{}, err
+	}
 	s.repo.Save(origin)
 	return origin, nil
 }
@@ -76,7 +78,9 @@ func (s *AccountService) Transfer(originID, destinationID string, amount int) (o
 	if !found {
 		return domain.Account{}, domain.Account{}, domain.ErrAccountNotFound
 	}
-	origin.Withdraw(amount)
+	if err := origin.Withdraw(amount); err != nil {
+		return domain.Account{}, domain.Account{}, err
+	}
 	s.repo.Save(origin)
 
 	destination = s.findOrCreate(destinationID)

@@ -202,6 +202,35 @@ func TestTransferWithInvalidAmount(t *testing.T) {
 	assertNotFound(t, s, "300")
 }
 
+func TestWithdrawWithInsufficientFunds(t *testing.T) {
+	s := newService()
+	mustDeposit(t, s, "100", 10)
+
+	_, err := s.Withdraw("100", 11)
+
+	if !errors.Is(err, domain.ErrInsufficientFunds) {
+		t.Fatalf("err = %v, want ErrInsufficientFunds", err)
+	}
+	assertBalance(t, s, "100", 10)
+}
+
+func TestTransferWithInsufficientFunds(t *testing.T) {
+	s := newService()
+	mustDeposit(t, s, "100", 10)
+	mustDeposit(t, s, "300", 5)
+
+	if _, _, err := s.Transfer("100", "300", 11); !errors.Is(err, domain.ErrInsufficientFunds) {
+		t.Fatalf("transfer to existing account: err = %v, want ErrInsufficientFunds", err)
+	}
+	if _, _, err := s.Transfer("100", "400", 11); !errors.Is(err, domain.ErrInsufficientFunds) {
+		t.Fatalf("transfer to new account: err = %v, want ErrInsufficientFunds", err)
+	}
+
+	assertBalance(t, s, "100", 10)
+	assertBalance(t, s, "300", 5)
+	assertNotFound(t, s, "400")
+}
+
 func TestResetRemovesAllAccounts(t *testing.T) {
 	s := newService()
 	mustDeposit(t, s, "100", 10)
